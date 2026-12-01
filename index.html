@@ -72,6 +72,7 @@
     <button class="tab-btn" data-panel="panel-effects">Effects</button>
     <button class="tab-btn" data-panel="panel-enhance">Enhance</button>
     <button class="tab-btn" data-panel="panel-cutout">Cut out</button>
+    <button class="tab-btn" data-panel="panel-quadrant">Quadrant</button>
   </nav>
 
   <section class="panels" id="panels">
@@ -924,6 +925,81 @@
       </div>
       <p class="hint-text">Saves just the photo at full size, without text, logo or fade, so you can zoom in and check it. On a phone, choose "Save Image" to put it in Photos.</p>
       <p class="hint-text">Takes from a few seconds to a few minutes depending on the photo and device. Keep this tab open while it runs. Phones are fastest in a browser with WebGPU.</p>
+    </div>
+    <div class="panel" id="panel-quadrant">
+      <p class="hint-text">A 2&times;2 grid like the Rue emails: two text boxes and two photos. Photo 1 is the main photo. Use the Logo and Text tabs for the bands above and below the grid (the fade is switched off in this layout).</p>
+      <div class="control-row"><label for="quadEnabled">Quadrant layout</label><input type="checkbox" id="quadEnabled" /></div>
+      <div class="control-row"><label for="quadMirror">Swap sides</label><input type="checkbox" id="quadMirror" /><span class="hint-text">Off: text top-left and bottom-right. On: photos top-left and bottom-right.</span></div>
+      <div class="control-row">
+        <label for="quadBandTop">Band above grid <span id="quadBandTopVal">9%</span></label>
+        <input type="range" id="quadBandTop" min="0" max="40" step="1" value="9" />
+      </div>
+      <div class="control-row">
+        <label for="quadBandBg">Band colour</label>
+        <div class="color-field">
+          <input type="color" id="quadBandBg" value="#f7f3ec" />
+        </div>
+      </div>
+      <h4 class="quad-sub">Photo 1 (main photo)</h4>
+      <div class="control-row">
+        <label for="quadAZoom">Zoom <span id="quadAZoomVal">100%</span></label>
+        <input type="range" id="quadAZoom" min="100" max="300" step="1" value="100" />
+      </div>
+      <div class="control-row">
+        <label for="quadAX">Left / right <span id="quadAXVal">50%</span></label>
+        <input type="range" id="quadAX" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="control-row">
+        <label for="quadAY">Up / down <span id="quadAYVal">50%</span></label>
+        <input type="range" id="quadAY" min="0" max="100" step="1" value="50" />
+      </div>
+      <h4 class="quad-sub">Photo 2</h4>
+      <div class="control-row">
+        <button type="button" class="btn btn-secondary" id="quadPhoto2Btn">Choose photo 2…</button>
+        <button type="button" class="btn btn-secondary" id="quadPhoto2Clear">Remove</button>
+        <input type="file" id="quadPhoto2Input" accept="image/*" hidden />
+      </div>
+      <div class="control-row">
+        <label for="quadBZoom">Zoom <span id="quadBZoomVal">100%</span></label>
+        <input type="range" id="quadBZoom" min="100" max="300" step="1" value="100" />
+      </div>
+      <div class="control-row">
+        <label for="quadBX">Left / right <span id="quadBXVal">50%</span></label>
+        <input type="range" id="quadBX" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="control-row">
+        <label for="quadBY">Up / down <span id="quadBYVal">50%</span></label>
+        <input type="range" id="quadBY" min="0" max="100" step="1" value="50" />
+      </div>
+      <h4 class="quad-sub">Text box 1</h4>
+      <div class="control-row">
+        <label for="quadBg1">Background</label>
+        <div class="color-field">
+          <input type="color" id="quadBg1" value="#611111" />
+        </div>
+      </div>
+      <div class="control-row"><label for="quadTitle1">Title</label><input type="text" id="quadTitle1" class="quad-text" /></div>
+      <div class="control-row"><label for="quadKicker1">Small caps</label><input type="text" id="quadKicker1" class="quad-text" /></div>
+      <div class="control-row"><label for="quadBody1">Line</label><textarea id="quadBody1" class="quad-text" rows="2"></textarea></div>
+      <h4 class="quad-sub">Text box 2</h4>
+      <div class="control-row">
+        <label for="quadBg2">Background</label>
+        <div class="color-field">
+          <input type="color" id="quadBg2" value="#161616" />
+        </div>
+      </div>
+      <div class="control-row"><label for="quadTitle2">Title</label><input type="text" id="quadTitle2" class="quad-text" /></div>
+      <div class="control-row"><label for="quadKicker2">Small caps</label><input type="text" id="quadKicker2" class="quad-text" /></div>
+      <div class="control-row"><label for="quadBody2">Line</label><textarea id="quadBody2" class="quad-text" rows="2"></textarea></div>
+      <h4 class="quad-sub">Text size</h4>
+      <div class="control-row">
+        <label for="quadTitleSize">Title <span id="quadTitleSizeVal">72</span></label>
+        <input type="range" id="quadTitleSize" min="40" max="110" step="1" value="72" />
+      </div>
+      <div class="control-row">
+        <label for="quadBodySize">Line <span id="quadBodySizeVal">26</span></label>
+        <input type="range" id="quadBodySize" min="18" max="40" step="1" value="26" />
+      </div>
     </div>
     <div class="panel" id="panel-cutout">
       <p class="hint-text">Takes the product off its background and puts it on any colour with a realistic shadow. Runs on this device; nothing is uploaded. Text, logo and fade are hidden while this tab is open.</p>

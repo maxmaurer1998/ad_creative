@@ -347,9 +347,30 @@
   }
 
   // the "recipe": every setting except the actual images, which are stored separately as blobs
+  // ---------- Quadrant layout (2x2: two text cells + two photos, like the Rue emails) ----------
+  function defaultQuadrant() {
+    return {
+      enabled: false, mirror: false, bandTop: 0.09, bandBg: '#f7f3ec', titleSize: 72, bodySize: 26,
+      a: { zoom: 1, x: 0.5, y: 0.5 }, b: { zoom: 1, x: 0.5, y: 0.5 },
+      cells: [
+        { bg: '#611111', title: 'Shearling', kicker: 'Full lining', body: 'Sheepskin with the wool still attached.' },
+        { bg: '#161616', title: 'Hipora\u00ae', kicker: 'Waterproof membrane', body: 'Dry hands in snow and rain.' },
+      ],
+    };
+  }
+  state.quadrant = defaultQuadrant();
+  let quadrantPhoto2 = null;       // HTMLImageElement for the second photo
+  let currentPhoto2Blob = null;    // its Blob (saved with projects / synced as photo2Blob)
+  function setCurrentPhoto2Blob(blob) {
+    currentPhoto2Blob = blob || null;
+    if (blob) idbSet(IDB_STORE_KV, 'photo2Blob', blob);
+    else idbDelete(IDB_STORE_KV, 'photo2Blob');
+  }
+
   function serializeRecipe() {
     return {
       v: 2,
+      quadrant: JSON.parse(JSON.stringify(state.quadrant)),
       preset: state.preset,
       safeZone: state.safeZone,
       marginFrac: state.marginFrac,
@@ -413,6 +434,15 @@
 
   function applyRecipeToState(recipe) {
     if (!recipe) return;
+    {
+      const q = defaultQuadrant();
+      if (recipe.quadrant) {
+        const r = JSON.parse(JSON.stringify(recipe.quadrant));
+        Object.assign(q, r, { a: { ...q.a, ...(r.a || {}) }, b: { ...q.b, ...(r.b || {}) } });
+        if (!Array.isArray(q.cells) || q.cells.length < 2) q.cells = defaultQuadrant().cells;
+      }
+      state.quadrant = q;
+    }
     if (recipe.preset && PRESETS[recipe.preset]) state.preset = recipe.preset;
     if (typeof recipe.safeZone === 'boolean') state.safeZone = recipe.safeZone;
     if (typeof recipe.marginFrac === 'number') state.marginFrac = recipe.marginFrac;
@@ -694,6 +724,10 @@
       if (img) { state.logo.img = img; currentLogoBlob = effectiveLogoBlob; }
     }
 
+    {
+      const p2 = await memoryBlob(await idbGet(IDB_STORE_KV, 'photo2Blob'));
+      if (p2) { const img = await loadImageFromBlob(p2); if (img) { quadrantPhoto2 = img; currentPhoto2Blob = p2; } }
+    }
     const detailBlobs = [detailBlob0, detailBlob1];
     for (let i = 0; i < detailBlobs.length; i++) {
       if (!detailBlobs[i]) continue;
@@ -713,6 +747,7 @@
     await idbDelete(IDB_STORE_KV, 'logoBlob');
     await idbDelete(IDB_STORE_KV, 'detailBlob0');
     await idbDelete(IDB_STORE_KV, 'detailBlob1');
+    await idbDelete(IDB_STORE_KV, 'photo2Blob');
     await idbDelete(IDB_STORE_KV, 'imageTransform');
     await idbDelete(IDB_STORE_KV, 'currentProject');
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* ignore */ }
@@ -944,7 +979,7 @@
   const CLOUD_ROOT_ID = 'cloud-shared';
   const CLOUD_ROOT_NAME = 'Shared ☁️';
   const CLOUD_DEFAULT_REPO = 'maxmaurer1998/rue-creative-library';
-  const CLOUD_BLOB_FIELDS = ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1', 'thumbnailBlob'];
+  const CLOUD_BLOB_FIELDS = ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1', 'photo2Blob', 'thumbnailBlob'];
   const cloud = {
     token: null, repo: CLOUD_DEFAULT_REPO, branch: 'main',
     known: {},           // cloudId -> { hash, sha }  (as of the last good sync)
@@ -1348,7 +1383,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v22';
+  const APP_VERSION = 'v23';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -1385,7 +1420,7 @@
   // inside whichever folder is currently open.
 
   const BUNDLE_FORMAT = 'ad-creative-bundle';
-  const PROJECT_BLOB_FIELDS = ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1', 'thumbnailBlob'];
+  const PROJECT_BLOB_FIELDS = ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1', 'photo2Blob', 'thumbnailBlob'];
 
   function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
@@ -1703,6 +1738,7 @@
       logoBlob: (await memoryBlob(logoBlob)) || (state.logo.img ? await imageElementToBlob(state.logo.img) : null),
       detailBlob0: await memoryBlob(detailBlobs[0]),
       detailBlob1: await memoryBlob(detailBlobs[1]),
+      photo2Blob: (await memoryBlob(currentPhoto2Blob)) || (quadrantPhoto2 ? await imageElementToBlob(quadrantPhoto2) : null),
       thumbnailBlob,
       updatedAt: Date.now(),
     };
@@ -1768,7 +1804,11 @@
     try {
       const project = await idbGet(IDB_STORE_PROJECTS, id);
       if (!project) { alert("Couldn't find that project — it may have been deleted."); return; }
-      for (const k of ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1']) project[k] = await memoryBlob(project[k]);
+      for (const k of ['photoBlob', 'logoBlob', 'detailBlob0', 'detailBlob1', 'photo2Blob']) project[k] = await memoryBlob(project[k]);
+      if (project.photo2Blob) {
+        quadrantPhoto2 = await loadImageFromBlob(project.photo2Blob);
+        setCurrentPhoto2Blob(quadrantPhoto2 ? project.photo2Blob : null);
+      } else { quadrantPhoto2 = null; setCurrentPhoto2Blob(null); }
 
       if (project.photoBlob) {
         const img = await loadImageFromBlob(project.photoBlob);
@@ -4772,7 +4812,9 @@
   function paintComposite(W, H, includeEditingAids) {
     ctx.clearRect(0, 0, W, H);
 
-    if (state.image) {
+    if (state.quadrant && state.quadrant.enabled) {
+      drawQuadrant(W, H, includeEditingAids);
+    } else if (state.image) {
       // white first so that zooming out past 100% (which letterboxes the
       // photo instead of cropping it further -- see drawImageCover) reveals
       // a plain white margin, matching the white background most product
@@ -4791,7 +4833,7 @@
       return null;
     }
 
-    drawFade(W, H, state.fade);
+    if (!(state.quadrant && state.quadrant.enabled)) drawFade(W, H, state.fade); // the grid has its own colour blocks
     const textBounds = drawTextBlock(W, H);
     drawLogo(W, H);
     drawStars(W, H);
@@ -5005,6 +5047,92 @@
     }
   }
 
+  function quadrantGeometry(W, H) {
+    const q = state.quadrant;
+    const cell = W / 2;
+    let top = Math.round((q.bandTop || 0) * H);
+    if (top + W > H) top = Math.max(0, H - W);
+    const tl = [0, top], tr = [cell, top], bl = [0, top + cell], br = [cell, top + cell];
+    return q.mirror
+      ? { cell, top, photoA: tl, photoB: br, text0: tr, text1: bl }
+      : { cell, top, photoA: tr, photoB: bl, text0: tl, text1: br };
+  }
+
+  function drawCellPhoto(img, x, y, w, h, t, label) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    if (!img) {
+      ctx.fillStyle = '#d8d4cc'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#6b665e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 ${Math.round(w * 0.06)}px 'Work Sans', system-ui, sans-serif`;
+      ctx.fillText(label, x + w / 2, y + h / 2);
+      ctx.restore();
+      return;
+    }
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const s = Math.max(w / iw, h / ih) * Math.max(0.2, t.zoom || 1);
+    const dw = iw * s, dh = ih * s;
+    const dx = x + (w - dw) * (typeof t.x === 'number' ? t.x : 0.5);
+    const dy = y + (h - dh) * (typeof t.y === 'number' ? t.y : 0.5);
+    const level = pickDownscaleSource(img, dw, dh);
+    ctx.drawImage(level.canvas, level.innerX, level.innerY, level.innerW, level.innerH, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
+  function hexLuminance(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return 0;
+    const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+
+  function drawTextCell(c, x, y, w, h, s) {
+    const q = state.quadrant;
+    ctx.save();
+    ctx.fillStyle = c.bg || '#611111'; ctx.fillRect(x, y, w, h);
+    const dark = hexLuminance(c.bg) < 0.55;
+    const col = dark ? { t: '#ffffff', k: '#f1dcdc', b: '#f4ecec' } : { t: '#1f1f1f', k: '#611111', b: '#4a4a4a' };
+    const pad = Math.round(w * 0.11);
+    const maxW = w - pad * 2;
+    const L = {
+      t: { font: 'playfair', weight: 'bold', caps: false, tracking: 0 },
+      k: { font: 'worksans', weight: 'bold', caps: true, tracking: 24 },
+      b: { font: 'worksans', weight: 'regular', caps: false, tracking: 2 },
+    };
+    const sz = { t: Math.round((q.titleSize || 72) * s), k: Math.round(22 * s), b: Math.round((q.bodySize || 26) * s) };
+    const lh = { t: 1.08, k: 1.35, b: 1.5 };
+    const parts = [];
+    if (c.title) parts.push(['t', wrapText(c.title, maxW, sz.t, L.t), 0]);
+    if (c.kicker) parts.push(['k', wrapText(c.kicker, maxW, sz.k, L.k), parts.length ? Math.round(26 * s) : 0]);
+    if (c.body) parts.push(['b', wrapText(c.body, maxW, sz.b, L.b), parts.length ? Math.round(22 * s) : 0]);
+    let total = 0;
+    for (const [k, lines, gap] of parts) total += gap + lines.length * sz[k] * lh[k];
+    let cy = y + (h - total) / 2;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    for (const [k, lines, gap] of parts) {
+      cy += gap;
+      ctx.font = fontCss(L[k], sz[k]);
+      ctx.fillStyle = col[k];
+      for (const line of lines) {
+        drawLine(line, x + pad, cy + sz[k] * (lh[k] / 2 + 0.33), sz[k], L[k]);
+        cy += sz[k] * lh[k];
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawQuadrant(W, H) {
+    const q = state.quadrant;
+    const g = quadrantGeometry(W, H);
+    const s = W / 1080;
+    ctx.fillStyle = q.bandBg || '#f7f3ec';
+    ctx.fillRect(0, 0, W, H);
+    drawCellPhoto(state.image, g.photoA[0], g.photoA[1], g.cell, g.cell, q.a, 'Photo 1');
+    drawCellPhoto(quadrantPhoto2, g.photoB[0], g.photoB[1], g.cell, g.cell, q.b, 'Photo 2');
+    drawTextCell(q.cells[0], g.text0[0], g.text0[1], g.cell, g.cell, s);
+    drawTextCell(q.cells[1], g.text1[0], g.text1[1], g.cell, g.cell, s);
+  }
+
   function drawImageCover(img, W, H) {
     const t = state.imageTransform;
     const rotation = t.rotation || 0;
@@ -5147,6 +5275,56 @@
     const scaleX = state.canvasW / rect.width;
     const scaleY = state.canvasH / rect.height;
     return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  // ---------- Quadrant tab controls ----------
+  {
+    const $ = (id) => document.getElementById(id);
+    const changed = () => { render(); };
+    const ranges = [
+      ['quadBandTop', () => Math.round(state.quadrant.bandTop * 100), (v) => { state.quadrant.bandTop = v / 100; }, '%'],
+      ['quadAZoom', () => Math.round(state.quadrant.a.zoom * 100), (v) => { state.quadrant.a.zoom = v / 100; }, '%'],
+      ['quadAX', () => Math.round(state.quadrant.a.x * 100), (v) => { state.quadrant.a.x = v / 100; }, '%'],
+      ['quadAY', () => Math.round(state.quadrant.a.y * 100), (v) => { state.quadrant.a.y = v / 100; }, '%'],
+      ['quadBZoom', () => Math.round(state.quadrant.b.zoom * 100), (v) => { state.quadrant.b.zoom = v / 100; }, '%'],
+      ['quadBX', () => Math.round(state.quadrant.b.x * 100), (v) => { state.quadrant.b.x = v / 100; }, '%'],
+      ['quadBY', () => Math.round(state.quadrant.b.y * 100), (v) => { state.quadrant.b.y = v / 100; }, '%'],
+      ['quadTitleSize', () => state.quadrant.titleSize, (v) => { state.quadrant.titleSize = v; }, ''],
+      ['quadBodySize', () => state.quadrant.bodySize, (v) => { state.quadrant.bodySize = v; }, ''],
+    ];
+    for (const [id, get, set, unit] of ranges) {
+      $(id).addEventListener('input', () => { const v = Number($(id).value); set(v); $(id + 'Val').textContent = v + unit; changed(); });
+    }
+    $('quadEnabled').addEventListener('change', () => { state.quadrant.enabled = $('quadEnabled').checked; changed(); });
+    $('quadMirror').addEventListener('change', () => { state.quadrant.mirror = $('quadMirror').checked; changed(); });
+    $('quadBandBg').addEventListener('input', () => { state.quadrant.bandBg = $('quadBandBg').value; changed(); });
+    for (const n of [1, 2]) {
+      const c = () => state.quadrant.cells[n - 1];
+      $('quadBg' + n).addEventListener('input', () => { c().bg = $('quadBg' + n).value; changed(); });
+      $('quadTitle' + n).addEventListener('input', () => { c().title = $('quadTitle' + n).value; changed(); });
+      $('quadKicker' + n).addEventListener('input', () => { c().kicker = $('quadKicker' + n).value; changed(); });
+      $('quadBody' + n).addEventListener('input', () => { c().body = $('quadBody' + n).value; changed(); });
+    }
+    $('quadPhoto2Btn').addEventListener('click', () => $('quadPhoto2Input').click());
+    $('quadPhoto2Input').addEventListener('change', async () => {
+      const f = $('quadPhoto2Input').files && $('quadPhoto2Input').files[0];
+      $('quadPhoto2Input').value = '';
+      if (!f) return;
+      const img = await loadImageFromBlob(f);
+      if (!img) { alert("That photo couldn't be opened."); return; }
+      quadrantPhoto2 = img; setCurrentPhoto2Blob(f); changed();
+    });
+    $('quadPhoto2Clear').addEventListener('click', () => { quadrantPhoto2 = null; setCurrentPhoto2Blob(null); changed(); });
+    window.syncQuadrantControls = () => {
+      const q = state.quadrant;
+      for (const [id, get, , unit] of ranges) { $(id).value = get(); $(id + 'Val').textContent = get() + unit; }
+      $('quadEnabled').checked = !!q.enabled; $('quadMirror').checked = !!q.mirror; $('quadBandBg').value = q.bandBg;
+      for (const n of [1, 2]) {
+        const c = q.cells[n - 1];
+        $('quadBg' + n).value = c.bg; $('quadTitle' + n).value = c.title || ''; $('quadKicker' + n).value = c.kicker || ''; $('quadBody' + n).value = c.body || '';
+      }
+    };
+    window.syncQuadrantControls();
   }
 
   // ---------- Rue brand colours: one-tap swatches under every colour picker ----------
@@ -5856,6 +6034,7 @@
   }
 
   function syncAllControlsFromState() {
+    if (window.syncQuadrantControls) window.syncQuadrantControls();
     ['headline', 'subheader', 'other'].forEach(syncLayerPanel);
     document.getElementById('textBlockEnabled').checked = state.text.enabled;
     document.getElementById('otherEnabled').checked = state.text.layers.other.enabled;
