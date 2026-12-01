@@ -739,3 +739,8 @@ body.has-back-to-folder .topbar h1 { display: none; }
   font-weight: 600;
   font-size: 14px;
 }
+
+/* Rue brand colour swatches under each colour picker */
+.brand-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 2px 100px; width: calc(100% - 100px); }
+.brand-swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); padding: 0; cursor: pointer; }
+.brand-swatches button:active { transform: scale(.92); }
