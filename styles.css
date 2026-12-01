@@ -744,3 +744,8 @@ body.has-back-to-folder .topbar h1 { display: none; }
 .brand-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 2px 100px; width: calc(100% - 100px); }
 .brand-swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); padding: 0; cursor: pointer; }
 .brand-swatches button:active { transform: scale(.92); }
+
+/* Quadrant tab */
+.quad-sub { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--text); }
+.quad-text { flex: 1; min-width: 160px; background: var(--input-bg, #1f1f24); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; }
+textarea.quad-text { resize: vertical; }
