@@ -1383,7 +1383,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v23';
+  const APP_VERSION = 'v24';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -5325,6 +5325,62 @@
       }
     };
     window.syncQuadrantControls();
+  }
+
+  // ---------- arrow buttons for precise positioning ----------
+  // tap = one step; hold = repeat after a short pause (same feel as the Position tab's pad)
+  function holdToRepeat(btn, step) {
+    let delayTimer = null, repeatTimer = null;
+    const stop = () => { clearTimeout(delayTimer); clearInterval(repeatTimer); delayTimer = repeatTimer = null; };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      step();
+      delayTimer = setTimeout(() => { repeatTimer = setInterval(step, 70); }, 350);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  // Quadrant: a pad per photo; moving the photo right/down means a lower focus value
+  document.querySelectorAll('.quad-pad').forEach((padEl) => {
+    padEl.querySelectorAll('button').forEach((btn) => {
+      holdToRepeat(btn, () => {
+        const t = state.quadrant[padEl.dataset.photo];
+        const clamp = (v) => Math.min(1, Math.max(0, Math.round(v * 100) / 100));
+        t.x = clamp(t.x - 0.01 * Number(btn.dataset.dx));
+        t.y = clamp(t.y - 0.01 * Number(btn.dataset.dy));
+        if (window.syncQuadrantControls) window.syncQuadrantControls();
+        render();
+      });
+    });
+  });
+  // every other position slider: small arrows beside it, one slider step per tap
+  {
+    const H = ['textCrossAlign', 'logoHPos', 'starsHPos', 'magnifierDetailPanX', 'magnifierLoupeX', 'magnifierTargetX', 'freeTextX'];
+    const V = ['textVPos', 'logoVPos', 'starsVPos', 'magnifierDetailPanY', 'magnifierLoupeY', 'magnifierTargetY', 'freeTextY', 'quadBandTop'];
+    const add = (id, vertical) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const box = document.createElement('span');
+      box.className = 'slider-arrows';
+      const arrows = vertical ? [['\u2191', -1, 'up'], ['\u2193', 1, 'down']] : [['\u2190', -1, 'left'], ['\u2192', 1, 'right']];
+      for (const [label, dir, word] of arrows) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn-secondary'; b.textContent = label;
+        b.setAttribute('aria-label', `Move ${word}`);
+        holdToRepeat(b, () => {
+          const step = Number(el.step) > 0 ? Number(el.step) : 1;
+          const v = Math.min(Number(el.max), Math.max(Number(el.min), Number(el.value) + dir * step));
+          if (v === Number(el.value)) return;
+          el.value = v;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        box.appendChild(b);
+      }
+      el.insertAdjacentElement('afterend', box);
+    };
+    H.forEach((id) => add(id, false));
+    V.forEach((id) => add(id, true));
   }
 
   // ---------- Rue brand colours: one-tap swatches under every colour picker ----------

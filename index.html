@@ -941,6 +941,7 @@
         </div>
       </div>
       <h4 class="quad-sub">Photo 1 (main photo)</h4>
+      <p class="hint-text">Arrows move the photo 1% inside its square; hold to keep moving. Zoom in first if it won't move: at 100% a photo can only slide along its longer side.</p>
       <div class="control-row">
         <label for="quadAZoom">Zoom <span id="quadAZoomVal">100%</span></label>
         <input type="range" id="quadAZoom" min="100" max="300" step="1" value="100" />
@@ -952,6 +953,15 @@
       <div class="control-row">
         <label for="quadAY">Up / down <span id="quadAYVal">50%</span></label>
         <input type="range" id="quadAY" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="control-row nudge-row">
+        <label>Move photo 1</label>
+        <div class="nudge-pad quad-pad" data-photo="a">
+          <button type="button" class="btn btn-secondary nudge-up" data-dx="0" data-dy="-1" aria-label="Move photo 1 up">↑</button>
+          <button type="button" class="btn btn-secondary nudge-left" data-dx="-1" data-dy="0" aria-label="Move photo 1 left">←</button>
+          <button type="button" class="btn btn-secondary nudge-right" data-dx="1" data-dy="0" aria-label="Move photo 1 right">→</button>
+          <button type="button" class="btn btn-secondary nudge-down" data-dx="0" data-dy="1" aria-label="Move photo 1 down">↓</button>
+        </div>
       </div>
       <h4 class="quad-sub">Photo 2</h4>
       <div class="control-row">
@@ -970,6 +980,15 @@
       <div class="control-row">
         <label for="quadBY">Up / down <span id="quadBYVal">50%</span></label>
         <input type="range" id="quadBY" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="control-row nudge-row">
+        <label>Move photo 2</label>
+        <div class="nudge-pad quad-pad" data-photo="b">
+          <button type="button" class="btn btn-secondary nudge-up" data-dx="0" data-dy="-1" aria-label="Move photo 2 up">↑</button>
+          <button type="button" class="btn btn-secondary nudge-left" data-dx="-1" data-dy="0" aria-label="Move photo 2 left">←</button>
+          <button type="button" class="btn btn-secondary nudge-right" data-dx="1" data-dy="0" aria-label="Move photo 2 right">→</button>
+          <button type="button" class="btn btn-secondary nudge-down" data-dx="0" data-dy="1" aria-label="Move photo 2 down">↓</button>
+        </div>
       </div>
       <h4 class="quad-sub">Text box 1</h4>
       <div class="control-row">
