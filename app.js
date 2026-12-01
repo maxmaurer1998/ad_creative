@@ -869,9 +869,31 @@
     await idbDelete(IDB_STORE_FOLDERS, folderId);
   }
 
+  // size filter (All / Feed / Reel / Wide) so a folder can be worked through one size at a time
+  let librarySizeFilter = 'all';
+  try { librarySizeFilter = localStorage.getItem('librarySizeFilter') || 'all'; } catch (e) { /* storage off */ }
+  function projectSizeKind(p) {
+    const preset = p && p.recipe && p.recipe.preset;
+    if (preset === '1080x1920') return 'reel';
+    if (preset === '1200x628') return 'wide';
+    if (preset === '1080x1350' || preset === '1080x1080') return 'feed';
+    const n = ((p && p.name) || '').toLowerCase();
+    if (n.startsWith('reel')) return 'reel';
+    if (n.startsWith('wide')) return 'wide';
+    return 'feed';
+  }
+
   async function renderLibrary() {
     revokeLibraryObjectUrls();
-    const { folders, projects } = await loadFolderChildren(libraryCurrentFolderId);
+    const loaded = await loadFolderChildren(libraryCurrentFolderId);
+    const folders = loaded.folders;
+    const allHere = loaded.projects;
+    const counts = { all: allHere.length, feed: 0, reel: 0, wide: 0 };
+    allHere.forEach((p) => { counts[projectSizeKind(p)]++; });
+    // filtered to one size: list A-Z (B1, B2, B3...) so they can be worked through in order
+    const projects = librarySizeFilter === 'all' ? allHere
+      : allHere.filter((p) => projectSizeKind(p) === librarySizeFilter)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
 
     libraryBackBtn.disabled = libraryPath.length === 0;
     libraryBreadcrumb.textContent = libraryPath.length ? `Home / ${libraryPath.map((p) => p.name).join(' / ')}` : 'Home';
@@ -880,10 +902,28 @@
     renderCloudBar();
     const inShared = libraryCurrentFolderId === CLOUD_ROOT_ID || (libraryPath[0] && libraryPath[0].id === CLOUD_ROOT_ID);
 
+    if (allHere.length) {
+      const bar = document.createElement('div');
+      bar.className = 'segmented library-size-filter';
+      [['all', 'All'], ['feed', 'Feed'], ['reel', 'Reel'], ['wide', 'Wide']].forEach(([val, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = `${label} (${counts[val]})`;
+        b.classList.toggle('active', val === librarySizeFilter);
+        b.addEventListener('click', () => {
+          librarySizeFilter = val;
+          try { localStorage.setItem('librarySizeFilter', val); } catch (e) { /* storage off */ }
+          renderLibrary();
+        });
+        bar.appendChild(b);
+      });
+      libraryList.appendChild(bar);
+    }
+
     if (folders.length === 0 && projects.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'hint-text';
-      empty.textContent = 'Nothing here yet. Create a folder, or save the project you\'re working on into this one.';
+      empty.textContent = allHere.length ? 'No designs of this size here. Tap All to see the rest.' : 'Nothing here yet. Create a folder, or save the project you\'re working on into this one.';
       libraryList.appendChild(empty);
     }
 
@@ -1383,7 +1423,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v24';
+  const APP_VERSION = 'v25';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;

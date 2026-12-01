@@ -753,3 +753,7 @@ textarea.quad-text { resize: vertical; }
 /* arrow buttons beside position sliders */
 .slider-arrows { display: inline-flex; gap: 6px; flex-shrink: 0; }
 .slider-arrows .btn { width: 40px; height: 36px; padding: 0; font-size: 17px; line-height: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
+/* library: All / Feed / Reel / Wide filter at the top of a folder */
+.library-size-filter { margin: 0 0 10px; position: sticky; top: 0; z-index: 2; background: var(--panel-bg, #fff); }
+.library-size-filter button { font-size: 13px; padding: 8px 4px; }
