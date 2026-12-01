@@ -1348,7 +1348,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v20';
+  const APP_VERSION = 'v22';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -1950,7 +1950,7 @@
     // same idea for free text boxes -- only draggable while their own tab is open
     state.freeTextEditMode = btn.dataset.panel === 'panel-freetext';
     // the Enhance tab only works on the photo, so show just the photo there
-    state.photoOnlyMode = btn.dataset.panel === 'panel-enhance';
+    state.photoOnlyMode = btn.dataset.panel === 'panel-enhance' || btn.dataset.panel === 'panel-cutout';
     render();
   });
 
@@ -5148,6 +5148,30 @@
     const scaleY = state.canvasH / rect.height;
     return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
   }
+
+  // ---------- Rue brand colours: one-tap swatches under every colour picker ----------
+  // Website theme (Shopify colour schemes) + approved email palette, so ads stay on-brand.
+  const BRAND_COLOURS = [["#611111", "Rue red"], ["#f7f3ec", "Parchment cream (site)"], ["#e4e4dc", "Stone (site)"], ["#ffffff", "White"], ["#211c19", "Ink (site text)"], ["#161616", "Black (footer)"], ["#8c8c8c", "Grey"]];
+  document.querySelectorAll('.color-field').forEach((field) => {
+    const input = field.querySelector('input[type="color"]');
+    if (!input || input.id === 'cutoutBg') return; // Cut out has its own brand swatch row
+    const row = document.createElement('div');
+    row.className = 'brand-swatches';
+    BRAND_COLOURS.forEach(([hex, name]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = name;
+      b.setAttribute('aria-label', name);
+      b.style.background = hex;
+      b.addEventListener('click', () => {
+        input.value = hex;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      row.appendChild(b);
+    });
+    field.insertAdjacentElement('afterend', row);
+  });
 
   // ---------- eyedropper: sample a colour straight off the rendered canvas ----------
 
