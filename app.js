@@ -5049,6 +5049,15 @@
 
   function quadrantGeometry(W, H) {
     const q = state.quadrant;
+    // landscape (wide 1.91:1): the 2x2 grid is a full-height square on the
+    // right, leaving the left side for the headline + logo
+    if (W > H) {
+      const cell = H / 2, left = W - H;
+      const tl = [left, 0], tr = [left + cell, 0], bl = [left, cell], br = [left + cell, cell];
+      return q.mirror
+        ? { cell, top: 0, photoA: tl, photoB: br, text0: tr, text1: bl }
+        : { cell, top: 0, photoA: tr, photoB: bl, text0: tl, text1: br };
+    }
     const cell = W / 2;
     let top = Math.round((q.bandTop || 0) * H);
     if (top + W > H) top = Math.max(0, H - W);
@@ -5124,7 +5133,7 @@
   function drawQuadrant(W, H) {
     const q = state.quadrant;
     const g = quadrantGeometry(W, H);
-    const s = W / 1080;
+    const s = (g.cell * 2) / 1080; // text scales with the grid (narrower in the wide layout)
     ctx.fillStyle = q.bandBg || '#f7f3ec';
     ctx.fillRect(0, 0, W, H);
     drawCellPhoto(state.image, g.photoA[0], g.photoA[1], g.cell, g.cell, q.a, 'Photo 1');
