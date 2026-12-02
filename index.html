@@ -89,9 +89,20 @@
         </select>
       </div>
       <p class="hint-text">All four match Meta's supported ad image ratios (1:1, 4:5, 9:16, 1.91:1) — pick whichever fits where the ad will run.</p>
-      <div class="control-row" id="safeZoneRow" style="display:none;">
-        <label for="safeZoneToggle">Show safe zone</label>
-        <input type="checkbox" id="safeZoneToggle" />
+      <div id="safeZoneRow" style="display:none;">
+        <div class="control-row">
+          <label>Phone preview</label>
+          <div class="segmented" id="phonePreview">
+            <button type="button" data-val="off" class="active">Off</button>
+            <button type="button" data-val="ig">Instagram</button>
+            <button type="button" data-val="fb">Facebook</button>
+          </div>
+        </div>
+        <p class="hint-text">Shows roughly how a Reel looks on a modern phone: the dark side strips get cut off, and the buttons, name and caption sit on top. Keep text and logo inside the dashed box so it works in both apps. Preview only, never in exports.</p>
+        <div class="control-row">
+          <label for="safeZoneToggle">Show safe zone</label>
+          <input type="checkbox" id="safeZoneToggle" />
+        </div>
       </div>
       <div class="control-row">
         <label for="marginSlider">Left/right margin <span id="marginVal">8%</span></label>
