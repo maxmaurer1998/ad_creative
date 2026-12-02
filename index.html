@@ -152,6 +152,18 @@
         <span class="hint-text zoom-step-hint">1% per tap · hold to keep going</span>
       </div>
       <div class="control-row">
+        <label for="photoBg">Background</label>
+        <div class="color-field">
+          <input type="color" id="photoBg" value="#ffffff" />
+          <div class="segmented" id="photoBgSwatches">
+            <button type="button" data-val="#ffffff" style="background:#ffffff" title="White"></button>
+            <button type="button" data-val="#f7f3ec" style="background:#f7f3ec" title="Parchment cream"></button>
+          </div>
+          <button type="button" class="btn btn-secondary" id="photoBgMatch">Match photo</button>
+        </div>
+      </div>
+      <p class="hint-text">Shows around the photo when you zoom out below 100%. Pick cream for our cream-background photos, or tap Match photo to take the colour from the photo's own edge.</p>
+      <div class="control-row">
         <label>Rotate photo</label>
         <div class="segmented" id="imageRotate">
           <button type="button" data-val="left" title="Rotate 90° left">↺ 90°</button>

@@ -98,6 +98,7 @@
     canvasW: 1080,
     canvasH: 1350,
     safeZone: false,
+    photoBg: '#ffffff', // shows around the photo when it's zoomed out below 100% (match it to the photo's own backdrop)
     phonePreview: 'off', // 9:16 only: 'off' | 'ig' | 'fb' -- in-app preview of the Reels UI and side crop
     marginFrac: DEFAULT_MARGIN_FRAC, // left/right margin, shared by text wrap and logo drag clamp
     marginVFrac: DEFAULT_MARGIN_V_FRAC, // top/bottom margin, shared by text vertical range and logo vertical clamp
@@ -374,6 +375,7 @@
       quadrant: JSON.parse(JSON.stringify(state.quadrant)),
       preset: state.preset,
       safeZone: state.safeZone,
+      photoBg: state.photoBg,
       phonePreview: state.phonePreview,
       marginFrac: state.marginFrac,
       marginVFrac: state.marginVFrac,
@@ -447,6 +449,7 @@
     }
     if (recipe.preset && PRESETS[recipe.preset]) state.preset = recipe.preset;
     if (typeof recipe.safeZone === 'boolean') state.safeZone = recipe.safeZone;
+    state.photoBg = /^#[0-9a-f]{6}$/i.test(recipe.photoBg || '') ? recipe.photoBg : '#ffffff';
     if (['off', 'ig', 'fb'].includes(recipe.phonePreview)) state.phonePreview = recipe.phonePreview;
     if (typeof recipe.marginFrac === 'number') state.marginFrac = recipe.marginFrac;
     if (typeof recipe.marginVFrac === 'number') state.marginVFrac = recipe.marginVFrac;
@@ -1426,7 +1429,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v27';
+  const APP_VERSION = 'v28';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -2699,6 +2702,33 @@
   }
 
   presetSelect.addEventListener('change', () => applyPreset(presetSelect.value));
+  // background shown around a zoomed-out photo
+  const photoBgInput = document.getElementById('photoBg');
+  function syncPhotoBg() {
+    photoBgInput.value = state.photoBg || '#ffffff';
+    document.querySelectorAll('#photoBgSwatches button').forEach((b) => b.classList.toggle('active', b.dataset.val.toLowerCase() === (state.photoBg || '').toLowerCase()));
+  }
+  function setPhotoBg(v) { state.photoBg = v; syncPhotoBg(); render(); }
+  photoBgInput.addEventListener('input', () => setPhotoBg(photoBgInput.value));
+  document.getElementById('photoBgSwatches').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.val) setPhotoBg(b.dataset.val);
+  });
+  // samples the photo's own outer edge (median of a thin border) so the margin matches its backdrop
+  document.getElementById('photoBgMatch').addEventListener('click', () => {
+    const img = state.image; if (!img) return;
+    const w = 200, h = Math.max(1, Math.round(200 * img.naturalHeight / img.naturalWidth));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, rs = [], gs = [], bs = [];
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      if (xx > 3 && xx < w - 4 && yy > 3 && yy < h - 4) continue;
+      const i = (yy * w + xx) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]);
+    }
+    const med = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    setPhotoBg(`#${hex(med(rs))}${hex(med(gs))}${hex(med(bs))}`);
+  });
   safeZoneToggle.addEventListener('change', () => { state.safeZone = safeZoneToggle.checked; render(); });
   const phonePreviewSeg = document.getElementById('phonePreview');
   function syncPhonePreviewButtons() {
@@ -5005,7 +5035,7 @@
       // photo instead of cropping it further -- see drawImageCover) reveals
       // a plain white margin, matching the white background most product
       // photos already have rather than showing canvas chrome through it
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = state.photoBg || '#ffffff';
       ctx.fillRect(0, 0, W, H);
       drawImageCover(state.image, W, H);
     } else {
@@ -5227,8 +5257,9 @@
     if (right < canvasRight - EPS) edges.push({ x0: right, y0: top, x1: right - feather, y1: top, rect: [right - feather, top, feather, bottom - top] });
     for (const e of edges) {
       const grad = ctx.createLinearGradient(e.x0, e.y0, e.x1, e.y1);
-      grad.addColorStop(0, 'rgba(255,255,255,1)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      const bg = hexToRgb(state.photoBg || '#ffffff');
+      grad.addColorStop(0, `rgba(${bg.r},${bg.g},${bg.b},1)`);
+      grad.addColorStop(1, `rgba(${bg.r},${bg.g},${bg.b},0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(...e.rect);
     }
@@ -6367,6 +6398,7 @@
     document.querySelector('#imageFlip button[data-val="v"]').classList.toggle('active', !!state.imageTransform.flipV);
 
     safeZoneToggle.checked = state.safeZone;
+    syncPhotoBg();
     syncPhonePreviewButtons();
     presetSelect.value = state.preset;
 
