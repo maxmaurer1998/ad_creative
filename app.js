@@ -351,7 +351,7 @@
   // ---------- Quadrant layout (2x2: two text cells + two photos, like the Rue emails) ----------
   function defaultQuadrant() {
     return {
-      enabled: false, mirror: false, bandTop: 0.09, bandBg: '#f7f3ec', titleSize: 72, bodySize: 26,
+      enabled: false, mirror: false, bandTop: 0.09, sideInset: 0, bandBg: '#f7f3ec', titleSize: 72, bodySize: 26,
       a: { zoom: 1, x: 0.5, y: 0.5 }, b: { zoom: 1, x: 0.5, y: 0.5 },
       cells: [
         { bg: '#611111', title: 'Shearling', kicker: 'Full lining', body: 'Sheepskin with the wool still attached.' },
@@ -1426,7 +1426,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v26';
+  const APP_VERSION = 'v27';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -5245,10 +5245,13 @@
         ? { cell, top: 0, photoA: tl, photoB: br, text0: tr, text1: bl }
         : { cell, top: 0, photoA: tr, photoB: bl, text0: tl, text1: br };
     }
-    const cell = W / 2;
+    // optional side margin (band colour shows either side) so the grid can
+    // sit inside the Reels safe area instead of running edge to edge
+    const inset = Math.round(Math.min(0.3, Math.max(0, q.sideInset || 0)) * W);
+    const cell = (W - inset * 2) / 2;
     let top = Math.round((q.bandTop || 0) * H);
-    if (top + W > H) top = Math.max(0, H - W);
-    const tl = [0, top], tr = [cell, top], bl = [0, top + cell], br = [cell, top + cell];
+    if (top + cell * 2 > H) top = Math.max(0, H - cell * 2);
+    const tl = [inset, top], tr = [inset + cell, top], bl = [inset, top + cell], br = [inset + cell, top + cell];
     return q.mirror
       ? { cell, top, photoA: tl, photoB: br, text0: tr, text1: bl }
       : { cell, top, photoA: tr, photoB: bl, text0: tl, text1: br };
@@ -5479,6 +5482,7 @@
     const changed = () => { render(); };
     const ranges = [
       ['quadBandTop', () => Math.round(state.quadrant.bandTop * 100), (v) => { state.quadrant.bandTop = v / 100; }, '%'],
+      ['quadSideInset', () => Math.round((state.quadrant.sideInset || 0) * 100), (v) => { state.quadrant.sideInset = v / 100; }, '%'],
       ['quadAZoom', () => Math.round(state.quadrant.a.zoom * 100), (v) => { state.quadrant.a.zoom = v / 100; }, '%'],
       ['quadAX', () => Math.round(state.quadrant.a.x * 100), (v) => { state.quadrant.a.x = v / 100; }, '%'],
       ['quadAY', () => Math.round(state.quadrant.a.y * 100), (v) => { state.quadrant.a.y = v / 100; }, '%'],
