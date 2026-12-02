@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ad-creative-v27';
+const CACHE_NAME = 'ad-creative-v28';
 
 const PRECACHE_URLS = [
   './',
