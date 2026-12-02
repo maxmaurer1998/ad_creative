@@ -98,6 +98,7 @@
     canvasW: 1080,
     canvasH: 1350,
     safeZone: false,
+    phonePreview: 'off', // 9:16 only: 'off' | 'ig' | 'fb' -- in-app preview of the Reels UI and side crop
     marginFrac: DEFAULT_MARGIN_FRAC, // left/right margin, shared by text wrap and logo drag clamp
     marginVFrac: DEFAULT_MARGIN_V_FRAC, // top/bottom margin, shared by text vertical range and logo vertical clamp
     image: null,   // HTMLImageElement
@@ -373,6 +374,7 @@
       quadrant: JSON.parse(JSON.stringify(state.quadrant)),
       preset: state.preset,
       safeZone: state.safeZone,
+      phonePreview: state.phonePreview,
       marginFrac: state.marginFrac,
       marginVFrac: state.marginVFrac,
       fade: { ...state.fade },
@@ -445,6 +447,7 @@
     }
     if (recipe.preset && PRESETS[recipe.preset]) state.preset = recipe.preset;
     if (typeof recipe.safeZone === 'boolean') state.safeZone = recipe.safeZone;
+    if (['off', 'ig', 'fb'].includes(recipe.phonePreview)) state.phonePreview = recipe.phonePreview;
     if (typeof recipe.marginFrac === 'number') state.marginFrac = recipe.marginFrac;
     if (typeof recipe.marginVFrac === 'number') state.marginVFrac = recipe.marginVFrac;
     if (recipe.fade) {
@@ -1423,7 +1426,7 @@
     return new Date(t).toLocaleDateString();
   }
 
-  const APP_VERSION = 'v25';
+  const APP_VERSION = 'v26';
   function renderCloudBar() {
     const ver = document.getElementById('appVersion');
     if (ver) ver.textContent = `Ad Creative ${APP_VERSION}`;
@@ -2690,13 +2693,24 @@
     // resizing a canvas resets its 2D context state, including smoothing quality
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    safeZoneRow.style.display = key === '1080x1920' ? 'flex' : 'none';
+    safeZoneRow.style.display = key === '1080x1920' ? 'block' : 'none';
     fitStageToViewport();
     render();
   }
 
   presetSelect.addEventListener('change', () => applyPreset(presetSelect.value));
   safeZoneToggle.addEventListener('change', () => { state.safeZone = safeZoneToggle.checked; render(); });
+  const phonePreviewSeg = document.getElementById('phonePreview');
+  function syncPhonePreviewButtons() {
+    phonePreviewSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.val === state.phonePreview));
+  }
+  phonePreviewSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state.phonePreview = b.dataset.val;
+    syncPhonePreviewButtons();
+    render();
+  });
 
   // ---------- image / logo upload ----------
 
@@ -4839,6 +4853,138 @@
     ctx.fillRect(0, H * 0.65, W, H * 0.35);
   }
 
+  // 9:16 only, in-app only: a rough mock of how a Reel sits on a modern
+  // (~19.5:9) phone in Instagram or Facebook -- the side strips the app crops
+  // off, plus its own UI (header, action column, name/caption, Shop now) --
+  // and a dashed box marking where text and logo are safe in BOTH apps
+  // (110 px sides, 270 px top, 670 px bottom on a 1080x1920 canvas).
+  function drawPhonePreview(W, H) {
+    if (state.preset !== '1080x1920' || !state.phonePreview || state.phonePreview === 'off') return;
+    const fb = state.phonePreview === 'fb';
+    const s = W / 1080;
+    // FB Reels fills the whole screen (~9% cut per side); IG keeps its nav
+    // bar below the video, so it crops less (~4.5% per side)
+    const crop = (fb ? 97 : 48) * s;
+    const L = crop, R = W - crop;
+    const font = (px, weight) => `${weight || 400} ${Math.round(px * s)}px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif`;
+    ctx.save();
+
+    // UI readability gradients the apps draw at the top and bottom
+    let g = ctx.createLinearGradient(0, 0, 0, 260 * s);
+    g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 260 * s);
+    g = ctx.createLinearGradient(0, H - 640 * s, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = g; ctx.fillRect(0, H - 640 * s, W, 640 * s);
+
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 6 * s;
+    ctx.textBaseline = 'middle';
+
+    // header
+    const hy = 150 * s;
+    ctx.textAlign = 'left';
+    ctx.font = font(fb ? 46 : 52, 700);
+    if (fb) {
+      ctx.lineWidth = 6 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(L + 64 * s, hy - 22 * s); ctx.lineTo(L + 40 * s, hy); ctx.lineTo(L + 64 * s, hy + 22 * s); ctx.stroke();
+      ctx.fillText('Reels', L + 90 * s, hy);
+    } else {
+      ctx.fillText('Reels', L + 40 * s, hy);
+    }
+    // camera / search icon on the right
+    ctx.lineWidth = 5 * s;
+    ctx.beginPath(); ctx.arc(R - 70 * s, hy, 24 * s, 0, Math.PI * 2); ctx.stroke();
+
+    // right-hand action column
+    const colX = R - 70 * s;
+    const icons = fb ? ['Like', 'Comment', 'Share', '•••'] : ['Like', 'Comment', 'Share', 'Save', '•••'];
+    const step = 150 * s;
+    let iy = H - (fb ? 360 : 330) * s - (icons.length - 1) * step;
+    ctx.textAlign = 'center';
+    icons.forEach((label) => {
+      if (label === '•••') {
+        ctx.font = font(44, 700); ctx.fillText('•••', colX, iy);
+      } else {
+        ctx.lineWidth = 5 * s;
+        ctx.beginPath(); ctx.arc(colX, iy - 14 * s, 30 * s, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = font(26, 500); ctx.fillText(label, colX, iy + 44 * s);
+      }
+      iy += step;
+    });
+
+    // bottom: account row, caption, Shop now
+    ctx.textAlign = 'left';
+    const textL = L + 40 * s;
+    const accY = H - (fb ? 430 : 400) * s;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.arc(textL + 36 * s, accY, 36 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = font(36, 700); ctx.fillText('ruegear', textL + 92 * s, accY - 16 * s);
+    ctx.font = font(28, 400); ctx.fillText('Sponsored', textL + 92 * s, accY + 22 * s);
+    ctx.font = font(34, 400);
+    ctx.fillText('Every winter, for years. Full shearling…', textL, accY + 100 * s);
+    ctx.fillText('… more', textL, accY + 146 * s);
+
+    ctx.shadowBlur = 0;
+    if (fb) {
+      // FB: rounded grey button under the caption
+      const bx = textL, by = H - 190 * s, bw = 300 * s, bh = 84 * s;
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      roundRectPath(bx, by, bw, bh, 18 * s); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = font(34, 700); ctx.textAlign = 'center';
+      ctx.fillText('Shop now', bx + bw / 2, by + bh / 2);
+    } else {
+      // IG: full-width CTA bar
+      const bx = L + 30 * s, by = H - 175 * s, bw = R - L - 60 * s, bh = 90 * s;
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      roundRectPath(bx, by, bw, bh, 14 * s); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = font(34, 700);
+      ctx.textAlign = 'left'; ctx.fillText('Shop now', bx + 30 * s, by + bh / 2);
+      ctx.textAlign = 'right'; ctx.fillText('›', bx + bw - 30 * s, by + bh / 2);
+    }
+    // progress bar along the very bottom
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(L, H - 40 * s, R - L, 5 * s);
+
+    // cropped-off side strips
+    ctx.fillStyle = 'rgba(10,10,12,0.78)';
+    ctx.fillRect(0, 0, crop, H);
+    ctx.fillRect(W - crop, 0, crop, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = font(fb ? 30 : 22, 600);
+    ctx.textAlign = 'center';
+    [crop / 2, W - crop / 2].forEach((x, i) => {
+      ctx.save(); ctx.translate(x, H / 2); ctx.rotate(i ? Math.PI / 2 : -Math.PI / 2);
+      ctx.fillText('CUT OFF ON MOST PHONES', 0, 0); ctx.restore();
+    });
+
+    // safe box for both apps
+    ctx.setLineDash([18 * s, 12 * s]);
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = 'rgba(80,220,120,0.95)';
+    ctx.strokeRect(110 * s, 270 * s, W - 220 * s, H - 270 * s - 670 * s);
+    ctx.setLineDash([]);
+    ctx.textAlign = 'left';
+    ctx.font = font(26, 700);
+    ctx.fillStyle = 'rgba(80,220,120,0.95)';
+    ctx.fillText('SAFE FOR TEXT + LOGO', 122 * s, 250 * s);
+
+    ctx.restore();
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
   // ---------- master render ----------
 
   // draws the actual composite (photo + fade + text + logo) against whatever
@@ -4884,6 +5030,7 @@
       drawDragGuides(W, H);
       drawSmartGuides(W, H);
       drawSafeZone(W, H);
+      drawPhonePreview(W, H);
       drawGrid(W, H);
       drawMagnifierEditingAids(W, H, magnifierResults, textBounds);
       drawFreeTextEditingAids(W, H, freeTextResults);
@@ -6216,6 +6363,7 @@
     document.querySelector('#imageFlip button[data-val="v"]').classList.toggle('active', !!state.imageTransform.flipV);
 
     safeZoneToggle.checked = state.safeZone;
+    syncPhonePreviewButtons();
     presetSelect.value = state.preset;
 
     syncMagnifierPanelFromState();
